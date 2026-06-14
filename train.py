@@ -71,16 +71,32 @@ def main(args):
 
 
     wandb_logger = WandbLogger(
+        project="PROJECT_NAME",
         name = model_args['model_name'],
         save_dir=log_dir,
         offline=True,
         id=wandb_id,
-        resume="allow" if wandb_id else None
+        resume="allow" if wandb_id else None,
+        tags = ["TAG1", "TAG2"]
         )
 
-    checkpoint_callback = ModelCheckpoint(monitor='val_loss', mode='min', save_top_k=3)
+    wandb_logger.experiment.config.update({
+        'model_args': model_args,
+        'data_args': data_args,
+        'git_commit': os.popen('git rev-parse --short HEAD').read().strip(),
+    })
 
-    early_stopping = EarlyStopping(monitor = 'val_loss',
+    # 一般来说monitor_metric使用的是val_loss
+    monitor_metric = "val_loss"
+
+    checkpoint_callback = ModelCheckpoint(
+        monitor=monitor_metric,
+        mode='min',
+        save_top_k=3,
+        filename='{epoch:03d}-{' + monitor_metric + ':.4f}'
+    )
+
+    early_stopping = EarlyStopping(monitor = monitor_metric,
                 patience=32,
                 mode = 'min',
                 strict=True)
@@ -107,36 +123,13 @@ def main(args):
 
         # limit_test_batches=data_args["limit_test_batches"],
 
-     )
+    )
 
-    keys_to_exclude = []
     if args.resume_from_checkpoint:
-        checkpoint = torch.load(args.resume_from_checkpoint)
-        state_dict = checkpoint['state_dict']
-
-        # 过滤 state_dict，排除指定的键
-        filtered_state_dict = {}
-        for k, v in state_dict.items():
-            if k not in keys_to_exclude:
-                filtered_state_dict[k] = v
-
-        if args.compile_model and hasattr(mymodel, '_orig_mod'):
-            # 如果是编译过的模型，将state_dict加载到其内部的原始模块上
-            target_model = mymodel._orig_mod
-            print("Loading checkpoint into mymodel._orig_mod (due to torch.compile).")
-        else:
-            # 否则，直接加载到模型本身
-            target_model = mymodel
-            print("Loading checkpoint into mymodel.")
-
-        missing_keys, unexpected_keys = target_model.load_state_dict(filtered_state_dict, strict=False)
-        print("###############################################################")
-        if missing_keys:
-            print(f"Missing keys: {missing_keys}")
-        if unexpected_keys:
-            print(f"Unexpected keys: {unexpected_keys}")
-        print("###############################################################")
-        trainer.fit(mymodel)
+        # 使用 Lightning 原生方式恢复训练，自动加载模型权重、优化器状态、
+        # 学习率调度器状态和训练进度（epoch / global_step）
+        print(f"Resuming training from checkpoint: {args.resume_from_checkpoint}")
+        trainer.fit(mymodel, ckpt_path=args.resume_from_checkpoint)
     else:
         trainer.fit(mymodel)
 

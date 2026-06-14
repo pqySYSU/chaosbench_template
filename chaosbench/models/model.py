@@ -9,7 +9,7 @@ import torch.nn.functional as F
 
 from chaosbench import dataset, config, criterion
 
-class TyphoonModel(pl.LightningModule):
+class Model(pl.LightningModule):
 
     def __init__(
         self,
@@ -17,7 +17,7 @@ class TyphoonModel(pl.LightningModule):
         data_args,
     ):
 
-        super(TyphoonModel, self).__init__()
+        super(Model, self).__init__()
         self.save_hyperparameters()
 
         self.model_args = model_args
@@ -100,23 +100,29 @@ class TyphoonModel(pl.LightningModule):
             batch_size=self.data_args['batch_size'],
             shuffle=True,
             num_workers=self.data_args.get('num_workers', 4),
-            pin_memory=True,
+            persistent_workers=self.data_args.get('persistent_workers', False),
+            pin_memory=self.data_args.get('pin_memory', True),
+            prefetch_factor = self.data_args.get('prefetch_factor', 2),
         )
-    
+
     def val_dataloader(self):
         return DataLoader(
             self.val_dataset,
             batch_size=self.data_args['batch_size'],
             shuffle=False,
             num_workers=self.data_args.get('num_workers', 4),
-            pin_memory=True,
+            persistent_workers=self.data_args.get('persistent_workers', False),
+            pin_memory=self.data_args.get('pin_memory', True),
+            prefetch_factor = self.data_args.get('prefetch_factor', 2),
         )
-    
+
     def test_dataloader(self):
         return DataLoader(
             self.test_dataset,
             batch_size=self.data_args['batch_size'],
             shuffle=False,
             num_workers=self.data_args.get('num_workers', 4),
-            pin_memory=True,
+            persistent_workers=self.data_args.get('persistent_workers', False),
+            pin_memory=self.data_args.get('pin_memory', True),
+            prefetch_factor = self.data_args.get('prefetch_factor', 2),
         )
