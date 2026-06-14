@@ -1,0 +1,121 @@
+# ===========================================================================
+# 通用评估框架配置示例
+# ===========================================================================
+# 本配置文件展示了如何为不同任务定制评估方案。
+# 只需修改 variables/groups/plots 等字段，同一套代码即可评估不同任务。
+
+# ---------------------------------------------------------------------------
+# 示例1：台风强度订正（对应原 ChaosBench 框架）
+# ---------------------------------------------------------------------------
+dataset:
+  data_path: "./data/typhoon_test.nc"
+  split: "test"
+  batch_size: 32
+  num_workers: 4
+  sample_id_key: "sid"           # 单样本分析时用哪个字段标识样本（台风编号）
+  time_key: "timestamp"          # 时间排序字段
+  auto_analyze_n: 5              # 自动分析样本最多的5个台风
+
+model:
+  framework: "torch"
+  checkpoint: "./checkpoints/typhoon_correction.ckpt"
+  model_module: "chaosbench.models.model_correction_historytimestamps"
+  model_class: "TyphoonIntensityCorrectionModelHistory"
+  model_args: {}                 # 模型初始化参数
+  data_args: {}                  # 数据相关参数（传递给模型）
+  strip_prefix: "model."         # 若 checkpoint 来自 Lightning，去掉 key 前缀
+
+variables:
+  - name: "wind"
+    unit: "knots"
+    index: 0
+  - name: "pressure"
+    unit: "hPa"
+    index: 1
+
+groups:
+  - type: "temporal"
+    key: "forecast_hour"
+    name: "Forecast Hour"
+    params: {}                   # 精确值分组（不指定 bins）
+  - type: "categorical"
+    key: "basin"
+    name: "Basin"
+    params: {}
+
+baseline:
+  enabled: true
+  field_name: "aifs_intensity"
+  label: "AIFS Baseline"
+
+plots:
+  - name: "scatter"
+  - name: "error_distribution"
+  - name: "grouped_error_curve"
+  - name: "timeseries"
+
+output_dir: "./results/eval_typhoon"
+dpi: 150
+save_predictions: true
+prediction_filename: "all_predictions.csv"
+
+
+# ---------------------------------------------------------------------------
+# 示例2：海表温度(SST) 和海平面高度(SSH) 预报（AI4Ocean 任务）
+# ---------------------------------------------------------------------------
+# 只需将上述配置替换为以下内容，评估代码完全不变：
+#
+# variables:
+#   - name: "sst"
+#     unit: "K"
+#     index: 0
+#   - name: "ssh"
+#     unit: "m"
+#     index: 1
+#
+# groups:
+#   - type: "spatial"
+#     key: "lat"
+#     name: "Latitude Band"
+#     params:
+#       lat_bins: [-90, -30, 0, 30, 90]   # 按纬度带分组：极地/中纬/热带
+#   - type: "temporal"
+#     key: "month"
+#     name: "Month"
+#     params: {}
+#
+# plots:
+#   - name: "scatter"
+#   - name: "error_distribution"
+#   - name: "spatial_error_map"          # 新增：空间误差分布图
+#   - name: "grouped_error_curve"
+#
+# baseline:
+#   enabled: true
+#   field_name: "climatology"
+#   label: "Climatology Baseline"
+
+
+# ---------------------------------------------------------------------------
+# 示例3：海浪有效波高(Hs) 和峰值周期(Tp) 预报
+# ---------------------------------------------------------------------------
+# variables:
+#   - name: "hs"
+#     unit: "m"
+#     index: 0
+#   - name: "tp"
+#     unit: "s"
+#     index: 1
+#
+# groups:
+#   - type: "temporal"
+#     key: "lead_time"
+#     name: "Lead Time"
+#     params:
+#       bins: [0, 24, 48, 72, 120, 240]   # 按预报时效分箱
+#
+# plots:
+#   - name: "scatter"
+#   - name: "error_distribution"
+#   - name: "grouped_error_curve"
+#   # 可扩展 spectral_error（需注册新的 Plotter）
